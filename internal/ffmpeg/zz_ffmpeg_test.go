@@ -1469,6 +1469,151 @@ func TestAudioFormatReadBackWithFFmpeg(t *testing.T) {
 	}
 }
 
+// ******************************** Samples *******************************************************************************************
+
+// TestSampleWindows tests samples are spread evenly through a stream, at most 10, or are the whole stream when they'd cover most of it.
+func TestSampleWindows(t *testing.T) {
+	sample := func(start time.Duration) sampleWindow {
+		return sampleWindow{start: start, length: consts.SampleLength}
+	}
+	for _, c := range []struct {
+		duration time.Duration
+		want     []sampleWindow
+	}{
+		{0, nil},
+		{-time.Second, nil},
+		{10 * time.Second, []sampleWindow{{}}},
+		{23 * time.Second, []sampleWindow{{}}},
+		{24 * time.Second, []sampleWindow{sample(2 * time.Second)}},
+		{10 * time.Minute, []sampleWindow{sample(290 * time.Second)}},
+		{25 * time.Minute, []sampleWindow{sample(360 * time.Second), sample(740 * time.Second), sample(1120 * time.Second)}},
+	} {
+		if got := sampleWindows(c.duration); !slices.Equal(got, c.want) {
+			t.Errorf("%v: got %v, want %v", c.duration, got, c.want)
+		}
+	}
+
+	// Long streams get the most samples, still spread evenly through them.
+	for _, d := range []time.Duration{2 * time.Hour, 3 * time.Hour, 24 * time.Hour} {
+		got := sampleWindows(d)
+		if len(got) != consts.MaxSamples {
+			t.Errorf("%v: got %d samples, want %d", d, len(got), consts.MaxSamples)
+			continue
+		}
+		gap := got[0].start
+		for i := 1; i < len(got); i++ {
+			if got[i].start-got[i-1].start != gap+consts.SampleLength {
+				t.Errorf("%v: sample %d starts at %v after one at %v, want a gap of %v", d, i, got[i].start, got[i-1].start, gap)
+			}
+		}
+		if left := d - got[len(got)-1].start - consts.SampleLength - gap; left < 0 || left > time.Microsecond {
+			t.Errorf("%v: %v is left after the last sample and its gap", d, left)
+		}
+	}
+}
+
+// TestIfSmallerEntry tests only an entry ending in "?" that encodes a stream, to another codec or as a pair, asks for samples.
+func TestIfSmallerEntry(t *testing.T) {
+	t.Cleanup(func() {
+		abstractions.Set(keys.TranscodeVideoCodecInput, []string{})
+		abstractions.Set(keys.TranscodeAudioCodecInput, []string{})
+	})
+	h264 := sharedmodels.NewFromCodec(sharedconsts.VCodecH264, sharedconsts.CompressionBlank)
+	av1 := sharedmodels.NewFromCodec(sharedconsts.VCodecAV1, sharedconsts.CompressionBlank)
+
+	for _, c := range []struct {
+		name    string
+		source  sharedmodels.FromCodec
+		entries []string
+		want    bool
+	}{
+		{"plain codec with ?", h264, []string{"av1?"}, true},
+		{"plain codec with ? for a video already in it", av1, []string{"av1?"}, false},
+		{"pair with ?", h264, []string{"h264:av1?"}, true},
+		{"pair to own codec with ?", av1, []string{"av1:av1?"}, true},
+		{"pair without ? beats a plain codec with one", h264, []string{"h264:av1", "hevc?"}, false},
+		{"plain codec without ?", h264, []string{"av1"}, false},
+		{"entry for another codec", av1, []string{"h264:hevc?"}, false},
+		{"no video stream", sharedmodels.NewFromCodec("", ""), []string{"av1?"}, false},
+	} {
+		abstractions.Set(keys.TranscodeVideoCodecInput, c.entries)
+		if got := ifSmallerEntry(c.source, sharedconsts.Video); got != c.want {
+			t.Errorf("%s: got %t, want %t", c.name, got, c.want)
+		}
+	}
+
+	// Audio entries likewise.
+	abstractions.Set(keys.TranscodeAudioCodecInput, []string{"mp2:aac", "opus?"})
+	for source, want := range map[string]bool{sharedconsts.ACodecMP2: false, sharedconsts.ACodecAAC: true, sharedconsts.ACodecOpus: false} {
+		if got := ifSmallerEntry(sharedmodels.NewFromCodec(source, sharedconsts.CompressionBlank), sharedconsts.Audio); got != want {
+			t.Errorf("audio %s: got %t, want %t", source, got, want)
+		}
+	}
+}
+
+// TestSamplesWithFFmpeg tests "?" entries encode video and audio apart, each only if its samples come out small enough.
+func TestSamplesWithFFmpeg(t *testing.T) {
+	if !encoderInstalled(t.Context(), consts.FFVCodecKeyH264) {
+		t.Skip("FFmpeg can't encode H.264")
+	}
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	t.Cleanup(func() {
+		abstractions.Set(keys.TranscodeVideoCodecInput, []string{})
+		abstractions.Set(keys.TranscodeAudioCodecInput, []string{})
+		abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{})
+		abstractions.Set(keys.TranscodeAudioArgs, []string{})
+		abstractions.Set(keys.TranscodeMinSaving, 0)
+	})
+	abstractions.Set(keys.TranscodeVideoCodecInput, []string{"h264:h264?"})
+	abstractions.Set(keys.TranscodeAudioCodecInput, []string{"aac:aac?"})
+	abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{
+		sharedconsts.VCodecH264: {0: {Quality: "30", Args: []string{"-preset", "ultrafast"}}},
+	})
+	abstractions.Set(keys.TranscodeAudioArgs, []string{"aac:-b:a 96k"})
+	abstractions.Set(keys.TranscodeMinSaving, 20)
+
+	// Detailed pictures and noise, so the encoder settings decide the sizes.
+	clip := func(name, seconds, videoQP, audioBitrate string) string {
+		return makeClip(t, name, "-f", "lavfi", "-i", "testsrc2=s=128x72:r=25:d="+seconds+",noise=alls=12:allf=t",
+			"-f", "lavfi", "-i", "anoisesrc=d="+seconds+":sample_rate=48000",
+			"-c:v", consts.FFVCodecKeyH264, "-preset", "ultrafast", "-qp", videoQP, "-pix_fmt", "yuv420p",
+			"-c:a", consts.FFACodecKeyAAC, "-b:a", audioBitrate, "-ac", "2")
+	}
+
+	for _, c := range []struct {
+		name         string
+		clip         string
+		wantV, wantA bool
+	}{
+		{"lossless video and small audio", clip("v.mkv", "2", "0", "32k"), true, false},
+		{"small video and large audio", clip("a.mkv", "2", "45", "320k"), false, true},
+		{"samples from part of a longer video", clip("long.mkv", "30", "0", "32k"), true, false},
+	} {
+		fd := models.NewFileData()
+		fd.OriginalVideoPath = c.clip
+		video, audio, err := getCodecs(t.Context(), c.clip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		targetV, targetA, reencodeV, reencodeA, _, err := prepareCodecs(t.Context(), fd, video, audio, sharedconsts.ExtMKV, false)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if gotV := targetV == sharedconsts.VCodecH264 && reencodeV; gotV != c.wantV {
+			t.Errorf("%s: video encoded %t (target %q), want %t", c.name, gotV, targetV, c.wantV)
+		}
+		if gotA := targetA == sharedconsts.ACodecAAC && reencodeA; gotA != c.wantA {
+			t.Errorf("%s: audio encoded %t (target %q), want %t", c.name, gotA, targetA, c.wantA)
+		}
+	}
+
+	// The samples' folders are removed.
+	if left, err := os.ReadDir(tmp); err != nil || len(left) > 0 {
+		t.Errorf("temp folder left with %v (%v)", left, err)
+	}
+}
+
 // ******************************** Stream mapping ************************************************************************************
 
 // TestSetStreamMapping tests which streams are kept for each pair of containers.

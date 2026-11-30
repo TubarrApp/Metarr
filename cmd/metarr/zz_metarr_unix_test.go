@@ -1450,16 +1450,16 @@ func sweepCheckFiles(c sweepCase, fx *sweepFixture, work, tmp, final string, ok 
 }
 
 // sweepWant returns the codec flags ask for a source's codec: "" if they ask none, unsettled if it depends on how compressed the source is.
-func sweepWant(all string, pairs map[sharedmodels.FromCodec]string, source string) (want string, settled bool) {
+func sweepWant(all sharedmodels.ToCodec, pairs map[sharedmodels.FromCodec]sharedmodels.ToCodec, source string) (want string, settled bool) {
 	for from := range pairs {
 		if from.Codec == source && from.Compression != sharedconsts.CompressionBlank {
 			return "", false
 		}
 	}
 	if to, ok := pairs[sharedmodels.NewFromCodec(source, sharedconsts.CompressionBlank)]; ok {
-		return to, true
+		return to.Codec, true
 	}
-	return all, true
+	return all.Codec, true
 }
 
 // sweepNormalVideo returns a probed video codec's name as flags use it, or as it is if flags have none.

@@ -1,8 +1,18 @@
 // Package consts holds global unchanging constants and variables.
 package consts
 
+import "time"
+
 // CopyCheckSeconds is how much of a stream a trial copy takes.
 const CopyCheckSeconds = "5"
+
+// Samples encoded to check that a codec entry ending in "?" saves enough space.
+const (
+	SampleLength     = 20 * time.Second // Length of each sample.
+	SampleEvery      = 12 * time.Minute // One sample per this much of the stream.
+	MaxSamples       = 10
+	WholeStreamShare = 0.85 // Samples covering this share of a stream or more give way to the whole stream.
+)
 
 // Browser name constants.
 const (

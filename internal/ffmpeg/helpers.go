@@ -211,8 +211,8 @@ func getOutputCodecString(currentCodec sharedmodels.FromCodec, codecType sharedc
 	}
 
 	// Read the entries for the stream's type.
-	var plain string
-	var pairs map[sharedmodels.FromCodec]string
+	var plain sharedmodels.ToCodec
+	var pairs map[sharedmodels.FromCodec]sharedmodels.ToCodec
 	if codecType == sharedconsts.Audio {
 		plain, pairs = audioCodecEntries()
 	} else {
@@ -220,10 +220,10 @@ func getOutputCodecString(currentCodec sharedmodels.FromCodec, codecType sharedc
 	}
 
 	// The entry naming the most about the stream decides.
-	outputCodec, _ = sharedparsing.CodecFor(currentCodec, plain, pairs)
+	to, _ := sharedparsing.CodecFor(currentCodec, plain, pairs)
 
 	// Normalize.
-	outputCodec = strings.ToLower(outputCodec)
+	outputCodec = strings.ToLower(to.Codec)
 	outputCodec = strings.ReplaceAll(outputCodec, " ", "")
 	outputCodec = strings.ReplaceAll(outputCodec, ".", "")
 
@@ -240,8 +240,8 @@ func reencodeVideo(ctx context.Context, inputFile string, currentCodec sharedmod
 
 	// A pair for this video, or a codec other than its own, decides.
 	plain, pairs := videoCodecEntries()
-	if to, pair := sharedparsing.CodecFor(currentCodec, plain, pairs); to != "" && (pair || to != currentCodec.Codec) {
-		return to == currentCodec.Codec
+	if to, pair := sharedparsing.CodecFor(currentCodec, plain, pairs); to.Codec != "" && (pair || to.Codec != currentCodec.Codec) {
+		return to.Codec == currentCodec.Codec
 	}
 
 	// Only the pixel format can be checked on a finished video, so other args would encode it again on every run.
@@ -271,8 +271,8 @@ func reencodeAudio(ctx context.Context, inputFile string, currentCodec sharedmod
 
 	// A pair for this audio, or a codec other than its own, decides.
 	plain, pairs := audioCodecEntries()
-	if to, pair := sharedparsing.CodecFor(currentCodec, plain, pairs); to != "" && (pair || to != currentCodec.Codec) {
-		return to == currentCodec.Codec
+	if to, pair := sharedparsing.CodecFor(currentCodec, plain, pairs); to.Codec != "" && (pair || to.Codec != currentCodec.Codec) {
+		return to.Codec == currentCodec.Codec
 	}
 
 	// Only the channels and sample rate can be checked on finished audio, so other args would encode it again on every run.
@@ -301,8 +301,27 @@ func reencodeAudio(ctx context.Context, inputFile string, currentCodec sharedmod
 	return false
 }
 
+// ifSmallerEntry reports whether the codec entry for a stream ends in "?" and encodes it, to another codec or as a "codec:codec" pair.
+func ifSmallerEntry(currentCodec sharedmodels.FromCodec, codecType sharedconsts.MediaType) bool {
+	// A stream the file doesn't have, or that couldn't be read, has nothing to encode.
+	if currentCodec.Codec == "" || currentCodec.Codec == sharedconsts.CodecCopy {
+		return false
+	}
+
+	// Read the entries for the stream's type.
+	var plain sharedmodels.ToCodec
+	var pairs map[sharedmodels.FromCodec]sharedmodels.ToCodec
+	if codecType == sharedconsts.Audio {
+		plain, pairs = audioCodecEntries()
+	} else {
+		plain, pairs = videoCodecEntries()
+	}
+	to, pair := sharedparsing.CodecFor(currentCodec, plain, pairs)
+	return to.IfSmaller && (pair || to.Codec != currentCodec.Codec)
+}
+
 // videoCodecEntries returns the video codec entries as written: the plain codec and the pairs.
-func videoCodecEntries() (string, map[sharedmodels.FromCodec]string) {
+func videoCodecEntries() (sharedmodels.ToCodec, map[sharedmodels.FromCodec]sharedmodels.ToCodec) {
 	plain, pairs, err := sharedparsing.ParseCodecMappings(abstractions.GetStringSlice(keys.TranscodeVideoCodecInput), sharedvalidation.ValidateVideoCodec)
 	if err != nil {
 		logger.Pl.DevE("Video codec entries passed validation but can't be read: %v", err)
@@ -311,7 +330,7 @@ func videoCodecEntries() (string, map[sharedmodels.FromCodec]string) {
 }
 
 // audioCodecEntries returns the audio codec entries as written: the plain codec and the pairs.
-func audioCodecEntries() (string, map[sharedmodels.FromCodec]string) {
+func audioCodecEntries() (sharedmodels.ToCodec, map[sharedmodels.FromCodec]sharedmodels.ToCodec) {
 	plain, pairs, err := sharedparsing.ParseAudioCodecMappings(abstractions.GetStringSlice(keys.TranscodeAudioCodecInput))
 	if err != nil {
 		logger.Pl.DevE("Audio codec entries passed validation but can't be read: %v", err)

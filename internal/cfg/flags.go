@@ -6,6 +6,7 @@ import (
 	"metarr/internal/domain/logger"
 	"os"
 
+	"github.com/TubarrApp/gocommon/sharedconsts"
 	"github.com/spf13/viper"
 )
 
@@ -188,6 +189,12 @@ func initVideoTransformers() error {
 
 	rootCmd.PersistentFlags().StringArray(keys.AudioCompressionThresholds, nil, "Bitrates where a source audio codec's compression levels change, one codec per flag (e.g. 'aac:hc<96k,lc>192k')")
 	if err := viper.BindPFlag(keys.AudioCompressionThresholds, rootCmd.PersistentFlags().Lookup(keys.AudioCompressionThresholds)); err != nil {
+		return err
+	}
+
+	// Minimum saving for codec entries ending in "?".
+	rootCmd.PersistentFlags().Int(keys.TranscodeMinSaving, sharedconsts.TranscodeMinSaving, "Percent smaller the samples of a codec entry ending in '?' must come out for it to encode (0-99)")
+	if err := viper.BindPFlag(keys.TranscodeMinSaving, rootCmd.PersistentFlags().Lookup(keys.TranscodeMinSaving)); err != nil {
 		return err
 	}
 

@@ -104,37 +104,13 @@ func (b *ffCommandBuilder) buildCommand(ctx context.Context, fd *models.FileData
 	if b.inputFile == "" || b.outputFile == "" {
 		return nil, fmt.Errorf("input file or output file is empty.\n\nInput file: %v\nOutput file: %v", b.inputFile, b.outputFile)
 	}
-	availableCodecs := availableEncoders(ctx)
 
-	// A video encoded again has no codec to copy, not even its own.
-	copyVCodec := currentVCodec.Codec
-	if reencodeV {
-		copyVCodec = ""
-	}
-
-	// Audio encoded again likewise.
-	copyACodec := currentACodec.Codec
-	if reencodeA {
-		copyACodec = ""
-	}
-
-	// Get GPU flags/codecs.
-	accelType, useHWDecode := b.setHWAccelFlags()
-	b.setGPUAccelerationCodec(accelType, copyVCodec, desiredVCodec, availableCodecs)
-
-	logger.Pl.D(1, "Transcoding to codec %q from current codec %q", desiredVCodec, currentVCodec)
-
-	// Get software codecs.
-	if b.videoCodecGPU == nil {
-		if err := b.setVideoSoftwareCodec(copyVCodec, desiredVCodec, availableCodecs); err != nil {
-			return nil, err
-		}
-	}
-	if err := b.setAudioCodec(copyACodec, desiredACodec, availableCodecs); err != nil {
+	// Set the encoders, or copying.
+	useHWDecode, err := b.setVideoEncoder(ctx, currentVCodec, desiredVCodec, reencodeV)
+	if err != nil {
 		return nil, err
 	}
-	b.setAudioEncoderArgs(desiredACodec)
-	if err := b.setVideoEncoderArgs(ctx, accelType, desiredVCodec, currentVCodec.Resolution); err != nil {
+	if err := b.setAudioEncoder(ctx, currentACodec, desiredACodec, reencodeA); err != nil {
 		return nil, err
 	}
 
@@ -167,6 +143,45 @@ func (b *ffCommandBuilder) buildCommand(ctx context.Context, fd *models.FileData
 
 	// Return the fully appended argument string.
 	return b.buildFinalCommand(args, useHWDecode)
+}
+
+// setVideoEncoder sets the video's encoder and its args, or copying it, returning whether hardware decodes it.
+func (b *ffCommandBuilder) setVideoEncoder(ctx context.Context, currentVCodec sharedmodels.FromCodec, desiredVCodec string, reencodeV bool) (bool, error) {
+	availableCodecs := availableEncoders(ctx)
+
+	// A video encoded again has no codec to copy, not even its own.
+	copyVCodec := currentVCodec.Codec
+	if reencodeV {
+		copyVCodec = ""
+	}
+
+	// Get GPU flags/codecs.
+	accelType, useHWDecode := b.setHWAccelFlags()
+	b.setGPUAccelerationCodec(accelType, copyVCodec, desiredVCodec, availableCodecs)
+
+	logger.Pl.D(1, "Transcoding to codec %q from current codec %q", desiredVCodec, currentVCodec)
+
+	// Get software codecs.
+	if b.videoCodecGPU == nil {
+		if err := b.setVideoSoftwareCodec(copyVCodec, desiredVCodec, availableCodecs); err != nil {
+			return false, err
+		}
+	}
+	return useHWDecode, b.setVideoEncoderArgs(ctx, accelType, desiredVCodec, currentVCodec.Resolution)
+}
+
+// setAudioEncoder sets the audio's encoder and its args, or copying it.
+func (b *ffCommandBuilder) setAudioEncoder(ctx context.Context, currentACodec sharedmodels.FromCodec, desiredACodec string, reencodeA bool) error {
+	// Audio encoded again has no codec to copy, not even its own.
+	copyACodec := currentACodec.Codec
+	if reencodeA {
+		copyACodec = ""
+	}
+	if err := b.setAudioCodec(copyACodec, desiredACodec, availableEncoders(ctx)); err != nil {
+		return err
+	}
+	b.setAudioEncoderArgs(desiredACodec)
+	return nil
 }
 
 // setStreamMapping keeps the streams the output container can hold, as FFmpeg otherwise keeps only one of each type.

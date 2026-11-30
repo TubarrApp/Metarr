@@ -77,6 +77,28 @@ func prepareCodecs(ctx context.Context, fd *models.FileData, inputFileVCodec, in
 	reencodeV = reencodeVideo(ctx, inputFilePath, inputFileVCodec)
 	reencodeA = reencodeAudio(ctx, inputFilePath, inputFileACodec)
 
+	// A codec entry ending in "?" encodes only if samples save enough space, else the stream is as if no entry named it.
+	if ifSmallerEntry(inputFileVCodec, sharedconsts.Video) {
+		var saves bool
+		if saves, err = videoSamplesSaveEnough(ctx, fd, inputFileVCodec, targetVCodec, reencodeV); err != nil {
+			return "", "", false, false, false, err
+		}
+		if !saves {
+			targetVCodec = ""
+			reencodeV = false
+		}
+	}
+	if ifSmallerEntry(inputFileACodec, sharedconsts.Audio) {
+		var saves bool
+		if saves, err = audioSamplesSaveEnough(ctx, fd, inputFileACodec, targetACodec, reencodeA); err != nil {
+			return "", "", false, false, false, err
+		}
+		if !saves {
+			targetACodec = ""
+			reencodeA = false
+		}
+	}
+
 	// A video FFmpeg can't rewrite is left alone unless it needs changing, then written anew beside it.
 	if replaced {
 		if !reencodeV && !reencodeA && skipProcessing(fd, inputFileVCodec, inputFileACodec, targetVCodec, targetACodec, inputFileExt) {

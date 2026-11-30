@@ -189,6 +189,11 @@ func execute() (err error) {
 			return fmt.Errorf("invalid --%s: %w", keys.AudioCompressionThresholds, err)
 		}
 	}
+	if viper.IsSet(keys.TranscodeMinSaving) {
+		if _, err := sharedvalidation.ValidateTranscodeMinSaving(viper.GetString(keys.TranscodeMinSaving)); err != nil {
+			return fmt.Errorf("invalid --%s: %w", keys.TranscodeMinSaving, err)
+		}
+	}
 	if viper.IsSet(keys.ExtraFFmpegArgs) {
 		if err := validation.ValidateExtraFFmpegArgs(viper.GetString(keys.ExtraFFmpegArgs)); err != nil {
 			return err
