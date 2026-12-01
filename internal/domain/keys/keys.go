@@ -49,6 +49,7 @@ const (
 	VideoCompressionThresholds string = "video-compression-thresholds"
 	AudioCompressionThresholds string = "audio-compression-thresholds"
 	TranscodeMinSaving         string = "transcode-min-saving"
+	TranscodeMinVMAF           string = "transcode-min-vmaf"
 
 	ExtraFFmpegArgs      string = "extra-ffmpeg-args"
 	ForceWriteThumbnails string = "force-write-thumbnail"

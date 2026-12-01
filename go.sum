@@ -2,6 +2,8 @@ github.com/TubarrApp/gocommon v0.0.0-20261128032856-dbca7e8a238a h1:ipyLkbA32H7z
 github.com/TubarrApp/gocommon v0.0.0-20261128032856-dbca7e8a238a/go.mod h1:bUFNwCJ9z2I1DH1si6VgZLSZLOXmOpYXSdfbHgSLHBs=
 github.com/TubarrApp/gocommon v0.0.0-20261130053742-e889e238ea28 h1:zdV8kUzQhBn6z23emDxgB08PsRaGJSL9+AyLTzywCgE=
 github.com/TubarrApp/gocommon v0.0.0-20261130053742-e889e238ea28/go.mod h1:bUFNwCJ9z2I1DH1si6VgZLSZLOXmOpYXSdfbHgSLHBs=
+github.com/TubarrApp/gocommon v0.0.0-20261201072725-08d127695b94 h1:y5sMJ9DXpZVE1pUZ48DVOkXLI+/GGf2SM9T/9HWEHmA=
+github.com/TubarrApp/gocommon v0.0.0-20261201072725-08d127695b94/go.mod h1:bUFNwCJ9z2I1DH1si6VgZLSZLOXmOpYXSdfbHgSLHBs=
 github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de h1:FxWPpzIjnTlhPwqqXc4/vE0f7GvRjuAsbW+HOIe8KnA=
 github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de/go.mod h1:DCaWoUhZrYW9p1lxo/cm8EmUOOzAPSEZNGF2DK1dJgw=
 github.com/coreos/go-systemd/v22 v22.5.0/go.mod h1:Y58oyj3AT4RCenI/lSvhwexgC+NSVTIJ3seZv2GcEnc=

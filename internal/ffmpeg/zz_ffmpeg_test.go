@@ -1614,6 +1614,118 @@ func TestSamplesWithFFmpeg(t *testing.T) {
 	}
 }
 
+// TestVMAFModel tests the VMAF model goes by the encoded video's size, which is scaled up to the model's when well under it.
+func TestVMAFModel(t *testing.T) {
+	for _, c := range []struct {
+		width, height int
+		model         string
+		wantW, wantH  int
+	}{
+		{1920, 1080, consts.VMAFModel, 1920, 1080},
+		{1280, 720, consts.VMAFModel, 1920, 1080},
+		{852, 480, consts.VMAFModel, 1918, 1080},
+		{1080, 1920, consts.VMAFModel, 1080, 1920},
+		{1728, 700, consts.VMAFModel, 1728, 700},
+		{2560, 1440, consts.VMAFModel, 2560, 1440},
+		{3840, 2160, consts.VMAFModel4K, 3840, 2160},
+		{3000, 1500, consts.VMAFModel4K, 3840, 1920},
+	} {
+		model, w, h := vmafModel(c.width, c.height)
+		if model != c.model || w != c.wantW || h != c.wantH {
+			t.Errorf("%dx%d: got %s at %dx%d, want %s at %dx%d", c.width, c.height, model, w, h, c.model, c.wantW, c.wantH)
+		}
+	}
+}
+
+// TestSamplesVMAFWithFFmpeg tests a minimum VMAF stops encodes whose samples score under it, and the same frames score about 100.
+func TestSamplesVMAFWithFFmpeg(t *testing.T) {
+	if !libvmafInstalled() {
+		t.Skip("FFmpeg has no libvmaf filter")
+	}
+	if !encoderInstalled(t.Context(), consts.FFVCodecKeyH264) {
+		t.Skip("FFmpeg can't encode H.264")
+	}
+	t.Cleanup(func() {
+		abstractions.Set(keys.TranscodeVideoCodecInput, []string{})
+		abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{})
+		abstractions.Set(keys.TranscodeMinSaving, 0)
+		abstractions.Set(keys.TranscodeMinVMAF, 0.0)
+	})
+	clip := makeClip(t, "v.mkv", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=2",
+		"-c:v", consts.FFVCodecKeyH264, "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p")
+
+	if score, err := sampleVMAF(t.Context(), clip, clip, "", clip); err != nil || score < 99 {
+		t.Errorf("the same frames scored %.2f (%v), want about 100", score, err)
+	}
+
+	abstractions.Set(keys.TranscodeVideoCodecInput, []string{"h264:h264?"})
+	abstractions.Set(keys.TranscodeMinSaving, 20)
+	abstractions.Set(keys.TranscodeMinVMAF, 80.0)
+	for _, c := range []struct {
+		name, crf string
+		want      bool
+	}{
+		{"good encode", "18", true},
+		{"poor encode", "51", false},
+	} {
+		abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{
+			sharedconsts.VCodecH264: {0: {Quality: c.crf, Args: []string{"-preset", "ultrafast"}}},
+		})
+		fd := models.NewFileData()
+		fd.OriginalVideoPath = clip
+		video, audio, err := getCodecs(t.Context(), clip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		targetV, _, reencodeV, _, _, err := prepareCodecs(t.Context(), fd, video, audio, sharedconsts.ExtMKV, false)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := targetV == sharedconsts.VCodecH264 && reencodeV; got != c.want {
+			t.Errorf("%s: encoded %t (target %q), want %t", c.name, got, targetV, c.want)
+		}
+	}
+}
+
+// TestSamplesWithoutLibvmaf tests a minimum VMAF is skipped when FFmpeg has no libvmaf, leaving the size to decide.
+func TestSamplesWithoutLibvmaf(t *testing.T) {
+	if !encoderInstalled(t.Context(), consts.FFVCodecKeyH264) {
+		t.Skip("FFmpeg can't encode H.264")
+	}
+	installed := libvmafInstalled
+	libvmafInstalled = func() bool { return false }
+	t.Cleanup(func() {
+		libvmafInstalled = installed
+		abstractions.Set(keys.TranscodeVideoCodecInput, []string{})
+		abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{})
+		abstractions.Set(keys.TranscodeMinSaving, 0)
+		abstractions.Set(keys.TranscodeMinVMAF, 0.0)
+	})
+	abstractions.Set(keys.TranscodeVideoCodecInput, []string{"h264:h264?"})
+	abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{
+		sharedconsts.VCodecH264: {0: {Quality: "30", Args: []string{"-preset", "ultrafast"}}},
+	})
+	abstractions.Set(keys.TranscodeMinSaving, 20)
+	abstractions.Set(keys.TranscodeMinVMAF, 99.9)
+
+	// A lossless clip shrinks well past the saving, and only a VMAF check could stop it.
+	clip := makeClip(t, "v.mkv", "-f", "lavfi", "-i", "testsrc2=s=128x72:r=25:d=2",
+		"-c:v", consts.FFVCodecKeyH264, "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p")
+	fd := models.NewFileData()
+	fd.OriginalVideoPath = clip
+	video, audio, err := getCodecs(t.Context(), clip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetV, _, reencodeV, _, _, err := prepareCodecs(t.Context(), fd, video, audio, sharedconsts.ExtMKV, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if targetV != sharedconsts.VCodecH264 || !reencodeV {
+		t.Errorf("got target %q, encoded %t; want it encoded on its size alone", targetV, reencodeV)
+	}
+}
+
 // ******************************** Stream mapping ************************************************************************************
 
 // TestSetStreamMapping tests which streams are kept for each pair of containers.

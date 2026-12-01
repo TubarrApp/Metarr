@@ -194,6 +194,11 @@ func execute() (err error) {
 			return fmt.Errorf("invalid --%s: %w", keys.TranscodeMinSaving, err)
 		}
 	}
+	if viper.IsSet(keys.TranscodeMinVMAF) {
+		if _, err := sharedvalidation.ValidateTranscodeMinVMAF(viper.GetString(keys.TranscodeMinVMAF)); err != nil {
+			return fmt.Errorf("invalid --%s: %w", keys.TranscodeMinVMAF, err)
+		}
+	}
 	if viper.IsSet(keys.ExtraFFmpegArgs) {
 		if err := validation.ValidateExtraFFmpegArgs(viper.GetString(keys.ExtraFFmpegArgs)); err != nil {
 			return err

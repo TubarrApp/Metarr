@@ -12,6 +12,9 @@ const (
 	SampleEvery      = 12 * time.Minute // One sample per this much of the stream.
 	MaxSamples       = 10
 	WholeStreamShare = 0.85 // Samples covering this share of a stream or more give way to the whole stream.
+	VMAFModel        = "vmaf_v0.6.1"
+	VMAFModel4K      = "vmaf_4k_v0.6.1" // For videos larger than 2560x1440.
+	VMAFFrameRate    = "25"             // Both samples are read at this rate, so frame N is compared with frame N.
 )
 
 // Browser name constants.

@@ -14,8 +14,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/TubarrApp/gocommon/sharedconsts"
@@ -24,6 +27,12 @@ import (
 
 // sampleOutputName is what a sample's command builder is made to write, which only sets the container it encodes for.
 const sampleOutputName = "sample" + sharedconsts.ExtMKV
+
+// libvmafInstalled reports whether FFmpeg has the libvmaf filter, checked once.
+var libvmafInstalled = sync.OnceValue(func() bool {
+	out, err := exec.Command(sharedconsts.ProgramFFmpeg, "-hide_banner", "-filters").Output()
+	return err == nil && strings.Contains(string(out), " libvmaf ")
+})
 
 // sampleWindow is the part of a stream a sample takes, the whole stream if its length is 0.
 type sampleWindow struct {
@@ -69,12 +78,13 @@ func videoSamplesSaveEnough(ctx context.Context, fd *models.FileData, currentVCo
 		inputArgs = append(inputArgs, b.gpuNode...)
 	}
 
-	// The encoder and its args, then the filter.
+	// The encoder and its args, then the filter. The -vf asked also runs on the copied samples when scoring their VMAF.
 	encodeArgs := b.setFormatFlags()
 	if b.videoFilter != "" {
 		encodeArgs = append(encodeArgs, consts.FFmpegFilter, b.videoFilter)
 	}
-	return samplesSaveEnough(ctx, fd.OriginalVideoPath, sharedconsts.Video, desiredVCodec, "0:V:0", inputArgs, encodeArgs)
+	referenceFilter := argsForResolution(videoEncoderArgs(desiredVCodec), currentVCodec.Resolution).VideoFilter
+	return samplesSaveEnough(ctx, fd.OriginalVideoPath, sharedconsts.Video, desiredVCodec, "0:V:0", inputArgs, encodeArgs, referenceFilter)
 }
 
 // audioSamplesSaveEnough reports whether samples of fd's audio, encoded to desiredACodec, save enough space.
@@ -86,15 +96,25 @@ func audioSamplesSaveEnough(ctx context.Context, fd *models.FileData, currentACo
 	if err := b.setAudioEncoder(ctx, currentACodec, desiredACodec, reencodeA); err != nil {
 		return false, err
 	}
-	return samplesSaveEnough(ctx, fd.OriginalVideoPath, sharedconsts.Audio, desiredACodec, "0:a", nil, b.setFormatFlags())
+	return samplesSaveEnough(ctx, fd.OriginalVideoPath, sharedconsts.Audio, desiredACodec, "0:a", nil, b.setFormatFlags(), "")
 }
 
-// samplesSaveEnough reports whether samples of the streams mapSpec picks come out at least the minimum saving smaller encoded than copied.
-func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconsts.MediaType, codec, mapSpec string, inputArgs, encodeArgs []string) (bool, error) {
+// samplesSaveEnough reports whether samples of the streams mapSpec picks save the minimum saving, and for video, score the minimum VMAF.
+func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconsts.MediaType, codec, mapSpec string, inputArgs, encodeArgs []string, referenceFilter string) (bool, error) {
 	windows := sampleWindows(time.Duration(ffprobe.ProbeDurationUS(inputFile)) * time.Microsecond)
 	if len(windows) == 0 {
 		logger.Pl.W("Not encoding the %s of %q to %s, as samples can't be taken without its duration", stream, inputFile, codec)
 		return false, nil
+	}
+
+	// VMAF is only scored for video, when a minimum is set and FFmpeg can score it.
+	var minVMAF float64
+	if stream == sharedconsts.Video {
+		minVMAF = abstractions.GetFloat64(keys.TranscodeMinVMAF)
+	}
+	if minVMAF > 0 && !libvmafInstalled() {
+		logger.Pl.W("Skipping the --%s check on samples of %q, as FFmpeg has no libvmaf filter", keys.TranscodeMinVMAF, inputFile)
+		minVMAF = 0
 	}
 
 	// Make a folder for the samples.
@@ -112,6 +132,7 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 
 	// Copy each part, then encode the copy, so both hold the same frames.
 	var copiedSize, encodedSize int64
+	var vmafTotal float64
 	for _, w := range windows {
 		var part []string
 		if w.length > 0 {
@@ -131,6 +152,15 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 			return false, fmt.Errorf("a sample of the %s of %q failed to encode to %s: %w: %s", stream, inputFile, codec, err, cmp.Or(ffmpegFailure(out), "FFmpeg gave no reason"))
 		}
 
+		// Score the encode against the copy.
+		if minVMAF > 0 {
+			score, err := sampleVMAF(ctx, encoded, copied, referenceFilter, inputFile)
+			if err != nil {
+				return false, err
+			}
+			vmafTotal += score
+		}
+
 		// Add up their sizes.
 		copiedInfo, err := os.Stat(copied)
 		if err != nil {
@@ -148,15 +178,81 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 		return false, nil
 	}
 
-	// The encoded samples must be at most (100 - minimum saving)% of the copied ones.
+	// The encoded samples must be at most (100 - minimum saving)% of the copied ones, and score at least the minimum VMAF.
 	limit := 100 - int64(abstractions.GetInt(keys.TranscodeMinSaving))
-	percent := float64(encodedSize) * 100 / float64(copiedSize)
-	if encodedSize*100 > copiedSize*limit {
-		logger.Pl.I("Not encoding the %s of %q to %s: its samples came out at %.0f%% of their size, and must be %d%% or less", stream, inputFile, codec, percent, limit)
+	saves := encodedSize*100 <= copiedSize*limit
+	result := fmt.Sprintf("its samples came out at %.0f%% of their size (%d%% or less needed)", float64(encodedSize)*100/float64(copiedSize), limit)
+	if minVMAF > 0 {
+		vmaf := vmafTotal / float64(len(windows))
+		saves = saves && vmaf >= minVMAF
+		result += fmt.Sprintf(" with a VMAF of %.1f (%g or more needed)", vmaf, minVMAF)
+	}
+	if !saves {
+		logger.Pl.I("Not encoding the %s of %q to %s: %s", stream, inputFile, codec, result)
 		return false, nil
 	}
-	logger.Pl.I("Encoding the %s of %q to %s: its samples came out at %.0f%% of their size, within the %d%% needed", stream, inputFile, codec, percent, limit)
+	logger.Pl.I("Encoding the %s of %q to %s: %s", stream, inputFile, codec, result)
 	return true, nil
+}
+
+// sampleVMAF returns the VMAF score of an encoded sample against the copy it was encoded from, with referenceFilter run on the copy.
+func sampleVMAF(ctx context.Context, encoded, copied, referenceFilter, inputFile string) (float64, error) {
+	width, height, _ := ffprobe.ProbeVideoFrame(ctx, encoded)
+	if width <= 0 || height <= 0 {
+		return 0, fmt.Errorf("couldn't read the size of a sample of %q to score its VMAF", inputFile)
+	}
+	model, width, height := vmafModel(width, height)
+
+	// Both go in one pixel format and size, timed from 0.
+	scale := fmt.Sprintf("scale=%d:%d:flags=bicubic,setpts=PTS-STARTPTS,settb=AVTB", width, height)
+	if referenceFilter != "" {
+		referenceFilter += ","
+	}
+	graph := fmt.Sprintf("[0:v]format=yuv420p10le,%s[dis];[1:v]format=yuv420p10le,%s%s[ref];[dis][ref]libvmaf=shortest=true:n_threads=%d:model=version=%s",
+		scale, referenceFilter, scale, runtime.NumCPU(), model)
+
+	// Both are read at one frame rate, so frame N is compared with frame N.
+	args := []string{
+		"-y", "-nostats", "-loglevel", "level+info",
+		"-r", consts.VMAFFrameRate, "-i", encoded, "-r", consts.VMAFFrameRate, "-i", copied,
+		"-filter_complex", graph, "-an", "-sn", "-dn", consts.FFmpegFormat, consts.FFmpegMuxerNull, os.DevNull,
+	}
+	command := exec.CommandContext(ctx, sharedconsts.ProgramFFmpeg, args...)
+	logger.Pl.I("FFmpeg sample command for %q:\n\n%v\n", inputFile, command.String())
+	out, err := command.CombinedOutput()
+	if err != nil {
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
+		return 0, fmt.Errorf("couldn't score the VMAF of a sample of %q: %w: %s", inputFile, err, cmp.Or(ffmpegFailure(string(out)), "FFmpeg gave no reason"))
+	}
+
+	// FFmpeg logs it as "VMAF score: 94.826380".
+	for line := range strings.Lines(string(out)) {
+		if _, score, found := strings.Cut(line, "VMAF score: "); found {
+			return strconv.ParseFloat(strings.TrimSpace(score), 64)
+		}
+	}
+	return 0, fmt.Errorf("FFmpeg gave no VMAF score for a sample of %q", inputFile)
+}
+
+// vmafModel returns the VMAF model for a video of the given size, and the size both samples are scaled to for it.
+func vmafModel(width, height int) (model string, scaledWidth, scaledHeight int) {
+	model, modelWidth, modelHeight := consts.VMAFModel, 1920, 1080
+	if width > 2560 && height > 1440 {
+		model, modelWidth, modelHeight = consts.VMAFModel4K, 3840, 2160
+	}
+
+	// A video under 90% of the model's size both ways is scaled up until one side fits it.
+	if width*10 >= modelWidth*9 || height*10 >= modelHeight*9 {
+		return model, width, height
+	}
+	if height*modelWidth > width*modelHeight {
+		scaledWidth = width * modelHeight / height
+		return model, scaledWidth + scaledWidth%2, modelHeight
+	}
+	scaledHeight = height * modelWidth / width
+	return model, modelWidth, scaledHeight + scaledHeight%2
 }
 
 // runSample runs FFmpeg on a sample, logging its command, and returns its output if it fails.
