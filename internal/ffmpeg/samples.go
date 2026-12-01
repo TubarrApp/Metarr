@@ -132,8 +132,8 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 
 	// Copy each part, then encode the copy, so both hold the same frames.
 	var copiedSize, encodedSize int64
-	var vmafTotal float64
-	for _, w := range windows {
+	var vmafScores []float64
+	for i, w := range windows {
 		var part []string
 		if w.length > 0 {
 			part = []string{"-ss", strconv.FormatFloat(w.start.Seconds(), 'f', 3, 64), "-t", strconv.FormatFloat(w.length.Seconds(), 'f', 3, 64)}
@@ -152,13 +152,17 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 			return false, fmt.Errorf("a sample of the %s of %q failed to encode to %s: %w: %s", stream, inputFile, codec, err, cmp.Or(ffmpegFailure(out), "FFmpeg gave no reason"))
 		}
 
-		// Score the encode against the copy.
+		// Score the encode against the copy, stopping at the first sample under the minimum.
 		if minVMAF > 0 {
 			score, err := sampleVMAF(ctx, encoded, copied, referenceFilter, inputFile)
 			if err != nil {
 				return false, err
 			}
-			vmafTotal += score
+			if score < minVMAF {
+				logger.Pl.I("Not encoding the %s of %q to %s: sample %d of %d scored a VMAF of %.1f (%g or more needed)", stream, inputFile, codec, i+1, len(windows), score, minVMAF)
+				return false, nil
+			}
+			vmafScores = append(vmafScores, score)
 		}
 
 		// Add up their sizes.
@@ -178,14 +182,21 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 		return false, nil
 	}
 
-	// The encoded samples must be at most (100 - minimum saving)% of the copied ones, and score at least the minimum VMAF.
+	// The encoded samples must be at most (100 - minimum saving)% of the copied ones.
 	limit := 100 - int64(abstractions.GetInt(keys.TranscodeMinSaving))
 	saves := encodedSize*100 <= copiedSize*limit
 	result := fmt.Sprintf("its samples came out at %.0f%% of their size (%d%% or less needed)", float64(encodedSize)*100/float64(copiedSize), limit)
-	if minVMAF > 0 {
-		vmaf := vmafTotal / float64(len(windows))
-		saves = saves && vmaf >= minVMAF
-		result += fmt.Sprintf(" with a VMAF of %.1f (%g or more needed)", vmaf, minVMAF)
+
+	// Report the VMAF scores, which all reached the minimum.
+	if len(vmafScores) == 1 {
+		result += fmt.Sprintf(" and scored a VMAF of %.1f (%g or more needed)", vmafScores[0], minVMAF)
+	} else if len(vmafScores) > 1 {
+		var total float64
+		for _, score := range vmafScores {
+			total += score
+		}
+		result += fmt.Sprintf(" and scored a VMAF of %.1f to %.1f, averaging %.1f (%g or more needed in each)",
+			slices.Min(vmafScores), slices.Max(vmafScores), total/float64(len(vmafScores)), minVMAF)
 	}
 	if !saves {
 		logger.Pl.I("Not encoding the %s of %q to %s: %s", stream, inputFile, codec, result)
