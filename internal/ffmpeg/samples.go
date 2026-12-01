@@ -161,7 +161,7 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 				return false, err
 			}
 			if score < minVMAF {
-				logger.Pl.I("Not encoding the %s of %q to %s: sample %d of %d scored a VMAF of %.1f (%g or more needed)", stream, inputFile, codec, i+1, len(windows), score, minVMAF)
+				logger.Pl.I("Not encoding the %s of %q to %s: sample %d of %d scored a VMAF of %.2f (%g or more needed)", stream, inputFile, codec, i+1, len(windows), score, minVMAF)
 				return false, nil
 			}
 			vmafScores = append(vmafScores, score)
@@ -187,7 +187,7 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 	// The encoded samples must be at most (100 - minimum saving)% of the copied ones.
 	limit := 100 - int64(abstractions.GetInt(keys.TranscodeMinSaving))
 	saves := encodedSize*100 <= copiedSize*limit
-	result := fmt.Sprintf("its samples came out at %.0f%% of their size (%d%% or less needed)", float64(encodedSize)*100/float64(copiedSize), limit)
+	result := fmt.Sprintf("its samples came out at %.2f%% of their size (%d%% or less needed)", float64(encodedSize)*100/float64(copiedSize), limit)
 
 	// Each VMAF score already reached the minimum, so check their average and report them.
 	if len(vmafScores) > 0 {
@@ -198,9 +198,9 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 		average := total / float64(len(vmafScores))
 		saves = saves && average >= minAvgVMAF
 		if len(vmafScores) == 1 {
-			result += fmt.Sprintf(" and scored a VMAF of %.1f", average)
+			result += fmt.Sprintf(" and scored a VMAF of %.2f", average)
 		} else {
-			result += fmt.Sprintf(" and scored a VMAF of %.1f to %.1f, averaging %.1f", slices.Min(vmafScores), slices.Max(vmafScores), average)
+			result += fmt.Sprintf(" and scored a VMAF of %.2f to %.2f, averaging %.2f", slices.Min(vmafScores), slices.Max(vmafScores), average)
 		}
 		switch {
 		case len(vmafScores) == 1:
