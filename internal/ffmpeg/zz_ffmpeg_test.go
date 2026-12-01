@@ -1637,7 +1637,7 @@ func TestVMAFModel(t *testing.T) {
 	}
 }
 
-// TestSamplesVMAFWithFFmpeg tests a minimum VMAF stops encodes whose samples score under it, and the same frames score about 100.
+// TestSamplesVMAFWithFFmpeg tests a minimum VMAF, per sample or on average, stops encodes whose samples score under it, and the same frames score about 100.
 func TestSamplesVMAFWithFFmpeg(t *testing.T) {
 	if !libvmafInstalled() {
 		t.Skip("FFmpeg has no libvmaf filter")
@@ -1650,6 +1650,7 @@ func TestSamplesVMAFWithFFmpeg(t *testing.T) {
 		abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{})
 		abstractions.Set(keys.TranscodeMinSaving, 0)
 		abstractions.Set(keys.TranscodeMinVMAF, 0.0)
+		abstractions.Set(keys.TranscodeMinAvgVMAF, 0.0)
 	})
 	clip := makeClip(t, "v.mkv", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=2",
 		"-c:v", consts.FFVCodecKeyH264, "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p")
@@ -1660,14 +1661,18 @@ func TestSamplesVMAFWithFFmpeg(t *testing.T) {
 
 	abstractions.Set(keys.TranscodeVideoCodecInput, []string{"h264:h264?"})
 	abstractions.Set(keys.TranscodeMinSaving, 20)
-	abstractions.Set(keys.TranscodeMinVMAF, 80.0)
 	for _, c := range []struct {
-		name, crf string
-		want      bool
+		name, crf           string
+		minVMAF, minAvgVMAF float64
+		want                bool
 	}{
-		{"good encode", "18", true},
-		{"poor encode", "51", false},
+		{"good encode", "18", 80, 0, true},
+		{"poor encode", "51", 80, 0, false},
+		{"good encode, average only", "18", 0, 80, true},
+		{"poor encode, average only", "51", 0, 80, false},
 	} {
+		abstractions.Set(keys.TranscodeMinVMAF, c.minVMAF)
+		abstractions.Set(keys.TranscodeMinAvgVMAF, c.minAvgVMAF)
 		abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{
 			sharedconsts.VCodecH264: {0: {Quality: c.crf, Args: []string{"-preset", "ultrafast"}}},
 		})
@@ -1687,7 +1692,7 @@ func TestSamplesVMAFWithFFmpeg(t *testing.T) {
 	}
 }
 
-// TestSamplesWithoutLibvmaf tests a minimum VMAF is skipped when FFmpeg has no libvmaf, leaving the size to decide.
+// TestSamplesWithoutLibvmaf tests both minimum VMAFs are skipped when FFmpeg has no libvmaf, leaving the size to decide.
 func TestSamplesWithoutLibvmaf(t *testing.T) {
 	if !encoderInstalled(t.Context(), consts.FFVCodecKeyH264) {
 		t.Skip("FFmpeg can't encode H.264")
@@ -1700,6 +1705,7 @@ func TestSamplesWithoutLibvmaf(t *testing.T) {
 		abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{})
 		abstractions.Set(keys.TranscodeMinSaving, 0)
 		abstractions.Set(keys.TranscodeMinVMAF, 0.0)
+		abstractions.Set(keys.TranscodeMinAvgVMAF, 0.0)
 	})
 	abstractions.Set(keys.TranscodeVideoCodecInput, []string{"h264:h264?"})
 	abstractions.Set(keys.TranscodeVideoArgsMap, map[string]map[int]sharedmodels.EncoderArgs{
@@ -1707,6 +1713,7 @@ func TestSamplesWithoutLibvmaf(t *testing.T) {
 	})
 	abstractions.Set(keys.TranscodeMinSaving, 20)
 	abstractions.Set(keys.TranscodeMinVMAF, 99.9)
+	abstractions.Set(keys.TranscodeMinAvgVMAF, 99.9)
 
 	// A lossless clip shrinks well past the saving, and only a VMAF check could stop it.
 	clip := makeClip(t, "v.mkv", "-f", "lavfi", "-i", "testsrc2=s=128x72:r=25:d=2",

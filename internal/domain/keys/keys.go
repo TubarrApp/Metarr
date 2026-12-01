@@ -50,6 +50,7 @@ const (
 	AudioCompressionThresholds string = "audio-compression-thresholds"
 	TranscodeMinSaving         string = "transcode-min-saving"
 	TranscodeMinVMAF           string = "transcode-min-vmaf"
+	TranscodeMinAvgVMAF        string = "transcode-min-avg-vmaf"
 
 	ExtraFFmpegArgs      string = "extra-ffmpeg-args"
 	ForceWriteThumbnails string = "force-write-thumbnail"

@@ -197,8 +197,12 @@ func initVideoTransformers() error {
 	if err := viper.BindPFlag(keys.TranscodeMinSaving, rootCmd.PersistentFlags().Lookup(keys.TranscodeMinSaving)); err != nil {
 		return err
 	}
-	rootCmd.PersistentFlags().Float64(keys.TranscodeMinVMAF, 0, "Lowest VMAF score the video samples of a codec entry ending in '?' may have for it to encode (0-100, 0 for no check)")
+	rootCmd.PersistentFlags().Float64(keys.TranscodeMinVMAF, 0, "Lowest VMAF score every video sample of a codec entry ending in '?' must have for it to encode (0-100, 0 for no check)")
 	if err := viper.BindPFlag(keys.TranscodeMinVMAF, rootCmd.PersistentFlags().Lookup(keys.TranscodeMinVMAF)); err != nil {
+		return err
+	}
+	rootCmd.PersistentFlags().Float64(keys.TranscodeMinAvgVMAF, 0, "Lowest VMAF score the video samples of a codec entry ending in '?' must average for it to encode (0-100, 0 for no check)")
+	if err := viper.BindPFlag(keys.TranscodeMinAvgVMAF, rootCmd.PersistentFlags().Lookup(keys.TranscodeMinAvgVMAF)); err != nil {
 		return err
 	}
 

@@ -99,7 +99,7 @@ func audioSamplesSaveEnough(ctx context.Context, fd *models.FileData, currentACo
 	return samplesSaveEnough(ctx, fd.OriginalVideoPath, sharedconsts.Audio, desiredACodec, "0:a", nil, b.setFormatFlags(), "")
 }
 
-// samplesSaveEnough reports whether samples of the streams mapSpec picks save the minimum saving, and for video, score the minimum VMAF.
+// samplesSaveEnough reports whether samples of the streams mapSpec picks save the minimum saving, and for video, reach the minimum VMAF in each and on average.
 func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconsts.MediaType, codec, mapSpec string, inputArgs, encodeArgs []string, referenceFilter string) (bool, error) {
 	windows := sampleWindows(time.Duration(ffprobe.ProbeDurationUS(inputFile)) * time.Microsecond)
 	if len(windows) == 0 {
@@ -108,13 +108,15 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 	}
 
 	// VMAF is only scored for video, when a minimum is set and FFmpeg can score it.
-	var minVMAF float64
+	var minVMAF, minAvgVMAF float64
 	if stream == sharedconsts.Video {
 		minVMAF = abstractions.GetFloat64(keys.TranscodeMinVMAF)
+		minAvgVMAF = abstractions.GetFloat64(keys.TranscodeMinAvgVMAF)
 	}
-	if minVMAF > 0 && !libvmafInstalled() {
-		logger.Pl.W("Skipping the --%s check on samples of %q, as FFmpeg has no libvmaf filter", keys.TranscodeMinVMAF, inputFile)
+	if (minVMAF > 0 || minAvgVMAF > 0) && !libvmafInstalled() {
+		logger.Pl.W("Skipping the VMAF checks on samples of %q, as FFmpeg has no libvmaf filter", inputFile)
 		minVMAF = 0
+		minAvgVMAF = 0
 	}
 
 	// Make a folder for the samples.
@@ -153,7 +155,7 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 		}
 
 		// Score the encode against the copy, stopping at the first sample under the minimum.
-		if minVMAF > 0 {
+		if minVMAF > 0 || minAvgVMAF > 0 {
 			score, err := sampleVMAF(ctx, encoded, copied, referenceFilter, inputFile)
 			if err != nil {
 				return false, err
@@ -187,16 +189,29 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 	saves := encodedSize*100 <= copiedSize*limit
 	result := fmt.Sprintf("its samples came out at %.0f%% of their size (%d%% or less needed)", float64(encodedSize)*100/float64(copiedSize), limit)
 
-	// Report the VMAF scores, which all reached the minimum.
-	if len(vmafScores) == 1 {
-		result += fmt.Sprintf(" and scored a VMAF of %.1f (%g or more needed)", vmafScores[0], minVMAF)
-	} else if len(vmafScores) > 1 {
+	// Each VMAF score already reached the minimum, so check their average and report them.
+	if len(vmafScores) > 0 {
 		var total float64
 		for _, score := range vmafScores {
 			total += score
 		}
-		result += fmt.Sprintf(" and scored a VMAF of %.1f to %.1f, averaging %.1f (%g or more needed in each)",
-			slices.Min(vmafScores), slices.Max(vmafScores), total/float64(len(vmafScores)), minVMAF)
+		average := total / float64(len(vmafScores))
+		saves = saves && average >= minAvgVMAF
+		if len(vmafScores) == 1 {
+			result += fmt.Sprintf(" and scored a VMAF of %.1f", average)
+		} else {
+			result += fmt.Sprintf(" and scored a VMAF of %.1f to %.1f, averaging %.1f", slices.Min(vmafScores), slices.Max(vmafScores), average)
+		}
+		switch {
+		case len(vmafScores) == 1:
+			result += fmt.Sprintf(" (%g or more needed)", max(minVMAF, minAvgVMAF))
+		case minVMAF > 0 && minAvgVMAF > 0:
+			result += fmt.Sprintf(" (%g or more needed in each, %g or more on average)", minVMAF, minAvgVMAF)
+		case minVMAF > 0:
+			result += fmt.Sprintf(" (%g or more needed in each)", minVMAF)
+		default:
+			result += fmt.Sprintf(" (%g or more needed on average)", minAvgVMAF)
+		}
 	}
 	if !saves {
 		logger.Pl.I("Not encoding the %s of %q to %s: %s", stream, inputFile, codec, result)
