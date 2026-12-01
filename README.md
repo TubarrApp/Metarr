@@ -185,7 +185,7 @@ Under the hood Metarr introspects the current codecs via FFprobe, caches availab
 ## Logging, Metrics, and Troubleshooting
 
 - Timestamps go to both stderr and `~/.metarr/metarr.log`.
-- When Tubarr is running on the same machine, Metarr also sends its logs to it (`http://127.0.0.1:8827/metarr-logs`), so they show on Tubarr's Logs page.
+- When Tubarr runs Metarr, Metarr also sends its logs to that Tubarr, so they show on Tubarr's Logs page.
 - Errors from multiple goroutines are collected and summarized once processing stops.
 - Combine `--debug 5` with `--benchmark` to capture the sequences that led to a problematic file.
 

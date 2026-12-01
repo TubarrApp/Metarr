@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +16,7 @@ import (
 // TestSendLogsHTTPS tests that logs reach the URL Tubarr passes, over HTTPS with a self-signed certificate.
 func TestSendLogsHTTPS(t *testing.T) {
 	var gotToken, gotBody string
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		gotToken = r.Header.Get(logTokenHeader)
 		body, _ := io.ReadAll(r.Body)
 		gotBody = string(body)
@@ -45,6 +46,43 @@ func TestSendLogsHTTPS(t *testing.T) {
 	}
 	if sentLogs == 0 {
 		t.Error("sent logs not marked as sent")
+	}
+}
+
+// countingTransport counts requests and fails each one.
+type countingTransport struct {
+	requests int
+}
+
+// RoundTrip counts the request and fails it.
+func (c *countingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	c.requests++
+	return nil, errors.New("no network in tests")
+}
+
+// TestSendLogsWithoutTubarr tests that Metarr posts nothing when Tubarr didn't start it.
+func TestSendLogsWithoutTubarr(t *testing.T) {
+	transport := new(countingTransport)
+	oldClient := logClient
+	logClient = &http.Client{Transport: transport}
+	t.Cleanup(func() { logClient = oldClient })
+
+	pl, err := logging.SetupLogging(logging.Config{
+		LogFilePath: filepath.Join(t.TempDir(), "metarr.log"),
+		Console:     io.Discard,
+		Program:     "Metarr",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	Pl, sentLogs = pl, 0
+	t.Setenv(sharedconsts.EnvTubarrLogURL, "")
+
+	Pl.I("hello from metarr")
+	SendLogs()
+
+	if transport.requests != 0 {
+		t.Errorf("requests = %d, want 0 without a log URL", transport.requests)
 	}
 }
 
