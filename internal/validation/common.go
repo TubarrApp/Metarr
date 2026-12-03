@@ -223,20 +223,17 @@ func ValidateAndSetMetaOverwritePreserve(mOverwrite, mPreserve bool) {
 func ValidateAndSetPurgeMetafiles(purgeType string) error {
 	e := enums.PurgeMetaNone
 
-	// Normalize string.
-	normalized := strings.ToLower(strings.TrimSpace(purgeType))
-	if normalized != "" && !strings.HasPrefix(normalized, ".") && normalized != "all" {
-		normalized = "." + normalized
-	}
+	// Normalize string, which may start with a dot (e.g. ".json").
+	normalized := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(purgeType)), ".")
 
 	// Compare to list.
 	switch normalized {
 	case "":
-	case "all":
+	case sharedconsts.MetaPurgeAll:
 		e = enums.PurgeMetaAll
-	case sharedconsts.MExtJSON:
+	case sharedconsts.MetaPurgeJSON:
 		e = enums.PurgeMetaJSON
-	case sharedconsts.MExtNFO:
+	case sharedconsts.MetaPurgeNFO:
 		e = enums.PurgeMetaNFO
 	default:
 		return fmt.Errorf("invalid metafile purge %q (all, json or nfo)", purgeType)
