@@ -16,9 +16,6 @@ import (
 	"github.com/TubarrApp/gocommon/sharedconsts"
 )
 
-// logTokenHeader carries the token Tubarr passes Metarr to authorize its logs.
-const logTokenHeader = "X-Tubarr-Log-Token"
-
 // logPostTimeout bounds a log POST.
 //
 // Posting logs is best-effort, and SendLogs runs from a defer in main. Without a
@@ -64,7 +61,7 @@ func SendLogs() {
 		return
 	}
 	req.Header.Set("Content-Type", "text/plain")
-	req.Header.Set(logTokenHeader, os.Getenv(sharedconsts.EnvTubarrLogToken))
+	req.Header.Set(sharedconsts.TubarrLogTokenHeader, os.Getenv(sharedconsts.EnvTubarrLogToken))
 	resp, _ := logClient.Do(req) // Do not check error, Tubarr may have stopped since starting Metarr.
 	if resp == nil {
 		return

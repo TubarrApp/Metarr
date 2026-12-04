@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/consts"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
@@ -21,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
 	"github.com/TubarrApp/gocommon/sharedmodels"
 )
@@ -103,7 +103,7 @@ func audioSamplesSaveEnough(ctx context.Context, fd *models.FileData, currentACo
 func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconsts.MediaType, codec, mapSpec string, inputArgs, encodeArgs []string, referenceFilter string) (bool, error) {
 	windows := sampleWindows(time.Duration(ffprobe.ProbeDurationUS(inputFile)) * time.Microsecond)
 	if len(windows) == 0 {
-		logger.Pl.W("Not encoding the %s of %q to %s, as samples can't be taken without its duration", stream, inputFile, codec)
+		logger.Pl.W("Not encoding the %s stream in %q to %s, as samples can't be taken without its duration", stream, inputFile, codec)
 		return false, nil
 	}
 
@@ -144,14 +144,14 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 			if ctx.Err() != nil {
 				return false, ctx.Err()
 			}
-			logger.Pl.W("Not encoding the %s of %q to %s, as a sample of it couldn't be taken: %s", stream, inputFile, codec, cmp.Or(ffmpegFailure(out), err.Error()))
+			logger.Pl.W("Not encoding the %s stream in %q to %s, as a sample of it couldn't be taken: %s", stream, inputFile, codec, cmp.Or(ffmpegFailure(out), err.Error()))
 			return false, nil
 		}
 		if out, err := runSample(ctx, slices.Concat(inputArgs, consts.FFmpegGeneratePTS, []string{"-i", copied, "-map", mapSpec}, encodeArgs, []string{encoded}), inputFile); err != nil {
 			if ctx.Err() != nil {
 				return false, ctx.Err()
 			}
-			return false, fmt.Errorf("a sample of the %s of %q failed to encode to %s: %w: %s", stream, inputFile, codec, err, cmp.Or(ffmpegFailure(out), "FFmpeg gave no reason"))
+			return false, fmt.Errorf("a sample of the %s stream in %q failed to encode to %s: %w: %s", stream, inputFile, codec, err, cmp.Or(ffmpegFailure(out), "FFmpeg gave no reason"))
 		}
 
 		// Score the encode against the copy, stopping at the first sample under the minimum.
@@ -161,7 +161,7 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 				return false, err
 			}
 			if score < minVMAF {
-				logger.Pl.I("Not encoding the %s of %q to %s: sample %d of %d scored a VMAF of %.2f (%g or more needed)", stream, inputFile, codec, i+1, len(windows), score, minVMAF)
+				logger.Pl.I("Not encoding the %s stream in %q to %s: sample %d of %d scored a VMAF of %.2f (%g or more needed)", stream, inputFile, codec, i+1, len(windows), score, minVMAF)
 				return false, nil
 			}
 			vmafScores = append(vmafScores, score)
@@ -180,7 +180,7 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 		encodedSize += encodedInfo.Size()
 	}
 	if copiedSize == 0 {
-		logger.Pl.W("Not encoding the %s of %q to %s, as its samples came out empty", stream, inputFile, codec)
+		logger.Pl.W("Not encoding the %s stream in %q to %s, as its samples came out empty", stream, inputFile, codec)
 		return false, nil
 	}
 
@@ -214,10 +214,10 @@ func samplesSaveEnough(ctx context.Context, inputFile string, stream sharedconst
 		}
 	}
 	if !saves {
-		logger.Pl.I("Not encoding the %s of %q to %s: %s", stream, inputFile, codec, result)
+		logger.Pl.I("Not encoding the %s stream in %q to %s: %s", stream, inputFile, codec, result)
 		return false, nil
 	}
-	logger.Pl.I("Encoding the %s of %q to %s: %s", stream, inputFile, codec, result)
+	logger.Pl.I("Encoding the %s stream in %q to %s: %s", stream, inputFile, codec, result)
 	return true, nil
 }
 

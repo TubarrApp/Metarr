@@ -4,18 +4,17 @@ package validation
 import (
 	"context"
 	"fmt"
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/consts"
 	"metarr/internal/domain/enums"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
 	"metarr/internal/ffmpeg"
 	"metarr/internal/models"
-	"metarr/internal/parsing"
 	"os"
 	"strconv"
 	"strings"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
 	"github.com/TubarrApp/gocommon/sharedmodels"
 	"github.com/TubarrApp/gocommon/sharedparsing"
@@ -54,15 +53,8 @@ func ValidateThumbnail(t string, strip bool) error {
 	if strip {
 		return fmt.Errorf("--%s can't be used with --%s", keys.Thumbnail, keys.StripThumbnails)
 	}
-	if parsing.IsHTTPURL(t) {
-		return nil
-	}
-	info, err := os.Stat(t)
-	if err != nil {
-		return fmt.Errorf("--%s %q is neither an http(s) URL nor a readable file: %w", keys.Thumbnail, t, err)
-	}
-	if !info.Mode().IsRegular() {
-		return fmt.Errorf("--%s %q is not a file", keys.Thumbnail, t)
+	if err := sharedvalidation.ValidateThumbnail(t); err != nil {
+		return fmt.Errorf("invalid --%s: %w", keys.Thumbnail, err)
 	}
 	return nil
 }

@@ -3,7 +3,6 @@ package processing
 import (
 	"context"
 	"fmt"
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
 	"metarr/internal/domain/vars"
@@ -15,6 +14,7 @@ import (
 	"runtime/debug"
 	"sync"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
 )
 

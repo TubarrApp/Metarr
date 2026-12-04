@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"metarr/internal/abstractions"
 	"metarr/internal/dates"
 	"metarr/internal/domain/consts"
 	"metarr/internal/domain/enums"
@@ -25,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
 	"github.com/TubarrApp/gocommon/shareddates"
 	"github.com/TubarrApp/gocommon/sharedtags"

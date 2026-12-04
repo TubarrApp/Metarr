@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"metarr/internal/abstractions"
 	"metarr/internal/dates"
 	"metarr/internal/domain/enums"
 	"metarr/internal/domain/keys"
@@ -21,6 +20,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
 	"github.com/TubarrApp/gocommon/sharedtags"
 )

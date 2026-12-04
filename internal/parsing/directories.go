@@ -35,9 +35,8 @@ func (dp *DirectoryParser) ParseDirectory(dir string) (parsedDir string, err err
 		return "", errors.New("directory sent in empty")
 	}
 
-	const openTag = "{{"
 	parsed := dir
-	if strings.Contains(dir, openTag) {
+	if strings.Contains(dir, sharedtemplates.OpenTag) {
 		var err error
 
 		parsed, err = dp.parseTemplate(dir)
@@ -58,53 +57,28 @@ func (dp *DirectoryParser) ParseDirectory(dir string) (parsedDir string, err err
 //
 // Returns error if the desired data isn't present, to prevent unexpected results for the user.
 func (dp *DirectoryParser) parseTemplate(dir string) (string, error) {
-	const (
-		openTag     = "{{"
-		closeTag    = "}}"
-		templateLen = len(openTag) + len(closeTag) + 4
-	)
-	opens := strings.Count(dir, openTag)
-	closes := strings.Count(dir, closeTag)
-	if opens != closes {
-		return "", fmt.Errorf("mismatched template delimiters: %d opens, %d closes", opens, closes)
+	parts, stray := sharedtemplates.Split(dir)
+	if stray {
+		return "", fmt.Errorf("%q has a %q or %q outside a template tag", dir, sharedtemplates.OpenTag, sharedtemplates.CloseTag)
 	}
 
 	var b strings.Builder
-	b.Grow(len(dir) - (opens * templateLen) + (opens * 32)) // Approximate size.
-	remaining := dir
-
-	for range opens {
-		startIdx := strings.Index(remaining, openTag)
-		if startIdx == -1 {
-			return "", fmt.Errorf("%q is missing opening delimiter", remaining)
+	for _, p := range parts {
+		if !p.IsTag {
+			b.WriteString(p.Text)
+			continue
 		}
-
-		endIdx := strings.Index(remaining, closeTag)
-		if endIdx == -1 {
-			return "", fmt.Errorf("%q is missing closing delimiter", remaining)
-		}
-
-		// String up to template open.
-		b.WriteString(remaining[:startIdx])
 
 		// Replacement string.
-		tag := remaining[startIdx+len(openTag) : endIdx]
-		replacement, err := dp.replace(strings.TrimSpace(tag))
+		replacement, err := dp.replace(strings.TrimSpace(p.Text))
 		if err != nil {
 			return "", err
 		}
 		if replacement = sharedparsing.SanitizePathComponent(replacement, sharedconsts.MaxNameBytes); replacement == "" {
-			return "", fmt.Errorf("templating: %q is empty once made safe for a path, for %q", tag, dp.FD.OriginalVideoPath)
+			return "", fmt.Errorf("templating: %q is empty once made safe for a path, for %q", p.Text, dp.FD.OriginalVideoPath)
 		}
 		b.WriteString(replacement)
-
-		// String after template close.
-		remaining = remaining[endIdx+len(closeTag):]
 	}
-
-	// Write any remaining text after last template.
-	b.WriteString(remaining)
-
 	return b.String(), nil
 }
 

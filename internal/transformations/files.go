@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/enums"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
@@ -22,9 +21,11 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
 	"github.com/TubarrApp/gocommon/sharedenums"
 	"github.com/TubarrApp/gocommon/sharedparsing"
+	"github.com/TubarrApp/gocommon/sharedtemplates"
 )
 
 // fileProcessor handles the renaming and moving of files.
@@ -485,7 +486,7 @@ func (fp *fileProcessor) constructNewNames(fileBase string, style enums.ReplaceT
 	}
 
 	// A tag left unfilled (e.g. a missing metadata field) keeps the original name rather than writing "{{...}}" into it.
-	if strings.Contains(fileBase, "{{") && strings.Contains(fileBase, "}}") {
+	if strings.Contains(fileBase, sharedtemplates.OpenTag) && strings.Contains(fileBase, sharedtemplates.CloseTag) {
 		logger.Pl.W("Could not fill every template tag in new name %q, keeping name %q", fileBase, initialBase)
 		fileBase = initialBase
 	}

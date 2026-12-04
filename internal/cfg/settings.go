@@ -3,7 +3,6 @@ package cfg
 import (
 	"fmt"
 	"metarr/internal/domain/keys"
-	"metarr/internal/parsing"
 	"metarr/internal/validation"
 	"os"
 	"path/filepath"
@@ -155,7 +154,7 @@ func execute() (err error) {
 			return err
 		}
 		// FFmpeg reads a relative name like "cover:1.jpg" as a protocol.
-		if !parsing.IsHTTPURL(t) {
+		if !sharedvalidation.IsHTTPURL(t) {
 			abs, err := filepath.Abs(t)
 			if err != nil {
 				return fmt.Errorf("failed to make --%s path %q absolute: %w", keys.Thumbnail, t, err)

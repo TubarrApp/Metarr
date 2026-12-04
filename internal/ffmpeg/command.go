@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/consts"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
@@ -21,6 +20,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
 	"github.com/TubarrApp/gocommon/sharedmodels"
 	"github.com/TubarrApp/gocommon/sharedparsing"
@@ -292,7 +292,7 @@ func (b *ffCommandBuilder) setThumbnail(ctx context.Context, thumbnailURL, video
 
 	// A file given with --thumbnail is used where it is (its JPG copy goes in the temp dir), anything else is downloaded.
 	thumbnail, jpgPath := thumbnailURL, filepath.Join(os.TempDir(), "thumb_"+videoBaseName+".jpg")
-	if thumbnailURL != abstractions.GetString(keys.Thumbnail) || parsing.IsHTTPURL(thumbnailURL) {
+	if thumbnailURL != abstractions.GetString(keys.Thumbnail) || sharedvalidation.IsHTTPURL(thumbnailURL) {
 		var err error
 		if thumbnail, err = file.DownloadThumbnail(ctx, thumbnailURL, videoBaseName); err != nil {
 			logger.Pl.E("Could not download thumbnail %q: %v", thumbnailURL, err)

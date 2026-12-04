@@ -2,15 +2,15 @@ package metabuilder
 
 import (
 	"fmt"
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
 	"metarr/internal/models"
-	"metarr/internal/parsing"
 	"path/filepath"
 	"strings"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
+	"github.com/TubarrApp/gocommon/sharedvalidation"
 )
 
 // NFO constants.
@@ -125,7 +125,7 @@ func addWebDataToNFO(w *models.MetadataWebData) (o string) {
 	// Leave thumbnails out when stripped, and out for a custom file (saved as a sidecar), or use a custom URL.
 	thumb := w.Thumbnail
 	if custom := abstractions.GetString(keys.Thumbnail); custom != "" {
-		if !parsing.IsHTTPURL(custom) {
+		if !sharedvalidation.IsHTTPURL(custom) {
 			logger.Pl.I("Leaving thumbnail %q out of the NFO, as a custom thumbnail file was set.", w.Thumbnail)
 			return o
 		}

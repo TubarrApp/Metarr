@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"metarr/internal/domain/consts"
 	"metarr/internal/domain/logger"
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"github.com/TubarrApp/gocommon/sharedconsts"
 )
 
 // moveOrCopyFile renames src to dst, or copies and removes src when they are on different filesystems.
@@ -87,7 +88,7 @@ func copyFile(src, dst string) (err error) {
 		return fmt.Errorf("source file is empty: %s", src)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(dst), consts.PermsGenericDir); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dst), sharedconsts.PermsGenericDir); err != nil {
 		return fmt.Errorf("failed to create or find destination directory: %w", err)
 	}
 	destFile, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, sourceInfo.Mode().Perm())

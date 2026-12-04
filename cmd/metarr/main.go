@@ -4,7 +4,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"metarr/internal/abstractions"
 	"metarr/internal/cfg"
 	"metarr/internal/domain/logger"
 	"metarr/internal/domain/paths"
@@ -24,6 +23,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/benchmark"
 	"github.com/TubarrApp/gocommon/buildinfo"
 	"github.com/TubarrApp/gocommon/logging"

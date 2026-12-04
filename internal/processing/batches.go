@@ -4,7 +4,6 @@ package processing
 import (
 	"errors"
 	"fmt"
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
 	"metarr/internal/domain/vars"
@@ -12,6 +11,8 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
+
+	"github.com/TubarrApp/gocommon/abstractions"
 )
 
 var atomID atomic.Int64

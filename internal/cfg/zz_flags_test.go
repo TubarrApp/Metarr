@@ -5,11 +5,11 @@ import (
 	"slices"
 	"testing"
 
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/consts"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/spf13/viper"
 )
 

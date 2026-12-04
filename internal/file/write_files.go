@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"metarr/internal/abstractions"
-	"metarr/internal/domain/consts"
 	"metarr/internal/domain/enums"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
@@ -17,19 +15,14 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/logging"
 	"github.com/TubarrApp/gocommon/sharedconsts"
+	"github.com/TubarrApp/gocommon/sharedvalidation"
 )
 
 // posterSuffix ends the name of a video's thumbnail sidecar, which media servers read beside the video.
 const posterSuffix = "-poster"
-
-// posterExts maps image content types to the thumbnail sidecar extensions Metarr writes and moves.
-var posterExts = map[string]string{
-	"image/jpeg": ".jpg",
-	"image/png":  ".png",
-	"image/webp": ".webp",
-}
 
 // FSFileWriter is a model granting access to file writer functions.
 type FSFileWriter struct {
@@ -98,7 +91,7 @@ func (fs *FSFileWriter) RenameAndMoveFiles(noMeta bool) error {
 
 	// Create the output directory if one is set.
 	if fs.OutputDir != "" {
-		if err := os.MkdirAll(fs.OutputDir, consts.PermsVideoDir); err != nil {
+		if err := os.MkdirAll(fs.OutputDir, sharedconsts.PermsGenericDir); err != nil {
 			return fmt.Errorf("failed to create or find destination directory: %w", err)
 		}
 	}
@@ -133,7 +126,7 @@ func (fs *FSFileWriter) RenameAndMoveFiles(noMeta bool) error {
 
 // moveVideoPosters moves the thumbnail sidecars named for the input video to the renamed video's name, only warning on failure.
 func (fs *FSFileWriter) moveVideoPosters() {
-	for _, ext := range posterExts {
+	for _, ext := range sharedconsts.ThumbnailExts {
 		src := posterPath(fs.InputVideo, ext)
 		if info, err := os.Stat(src); err != nil || !info.Mode().IsRegular() {
 			continue
@@ -165,7 +158,7 @@ func UpdateThumbnailSidecars(ctx context.Context, fdArray []*models.FileData) {
 	if thumbnail == "" {
 		return
 	}
-	isURL := parsing.IsHTTPURL(thumbnail)
+	isURL := sharedvalidation.IsHTTPURL(thumbnail)
 
 	var (
 		data []byte
@@ -211,9 +204,9 @@ func readPoster(ctx context.Context, thumbnail string, isURL bool) (data []byte,
 	}
 
 	// Name the sidecar by what the file holds, as its own name may not say.
-	ext, ok := posterExts[http.DetectContentType(data)]
+	ext, ok := sharedconsts.ThumbnailExts[http.DetectContentType(data)]
 	if !ok {
-		return nil, "", errors.New("it isn't a JPG, PNG or WebP image")
+		return nil, "", errors.New("it isn't a GIF, JPG, PNG or WebP image")
 	}
 	return data, ext, nil
 }
@@ -222,7 +215,7 @@ func readPoster(ctx context.Context, thumbnail string, isURL bool) (data []byte,
 func writePoster(videoPath, ext string, data []byte) error {
 	// Leave existing sidecars alone if overwriting is disabled.
 	if abstractions.GetBool(keys.NoFileOverwrite) {
-		for _, e := range posterExts {
+		for _, e := range sharedconsts.ThumbnailExts {
 			if _, err := os.Stat(posterPath(videoPath, e)); err == nil {
 				logger.Pl.I("Thumbnail sidecar %q already exists and overwriting is disabled, skipping", posterPath(videoPath, e))
 				return nil
@@ -231,7 +224,7 @@ func writePoster(videoPath, ext string, data []byte) error {
 	}
 
 	dst := posterPath(videoPath, ext)
-	if err := os.WriteFile(dst, data, consts.PermsImageFile); err != nil {
+	if err := os.WriteFile(dst, data, sharedconsts.PermsImageFile); err != nil {
 		return fmt.Errorf("failed to write thumbnail sidecar %q: %w", dst, err)
 	}
 
@@ -243,7 +236,7 @@ func writePoster(videoPath, ext string, data []byte) error {
 
 // removePosters deletes a video's thumbnail sidecars, except the one with keepExt, only warning on failure.
 func removePosters(videoPath, keepExt string) {
-	for _, e := range posterExts {
+	for _, e := range sharedconsts.ThumbnailExts {
 		if e == keepExt {
 			continue
 		}

@@ -8,10 +8,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
-)
 
-// progressPrefix starts each progress line Metarr prints on stdout for a caller (e.g. Tubarr).
-const progressPrefix = "metarr progress: "
+	"github.com/TubarrApp/gocommon/sharedmodels"
+)
 
 // progressWriter reads FFmpeg's -progress output, printing the transcode's progress to out at most once a second.
 type progressWriter struct {
@@ -83,8 +82,8 @@ func (p *progressWriter) report(done bool) {
 	case err == nil && rateErr == nil && rate > 0 && p.durationUS > 0:
 		eta = int64(float64(max(0, p.durationUS-outUS)) / 1e6 / rate)
 	}
-	if _, err := fmt.Fprintf(p.out, "%spct=%.1f frame=%d fps=%.1f speed=%s eta=%d pass=%d passes=%d\n",
-		progressPrefix, pct, frame, fps, speed, eta, p.pass, p.passes); err != nil {
+	progress := sharedmodels.MetarrProgress{Percent: pct, Frame: frame, FPS: fps, Speed: speed, ETA: eta, Pass: p.pass, Passes: p.passes}
+	if _, err := fmt.Fprintln(p.out, progress.Line()); err != nil {
 		logger.Pl.E("Failed to output FFmpeg progress: %v", err)
 	}
 }

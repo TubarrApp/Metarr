@@ -8,6 +8,7 @@ import (
 
 	"github.com/TubarrApp/gocommon/sharedconsts"
 	"github.com/TubarrApp/gocommon/sharedtags"
+	"github.com/TubarrApp/gocommon/sharedtemplates"
 )
 
 // MetaTemplateParser is used for parsing meta template tags into filled strings.
@@ -26,8 +27,8 @@ func NewMetaTemplateParser(jsonFileName string) *MetaTemplateParser {
 //
 // If no valid substitutions occur, returns the original input string.
 func (mtp *MetaTemplateParser) FillMetaTemplateTag(inputStr string, j map[string]any) (result string, isTemplate bool) {
-	openTagIdx := strings.Index(inputStr, "{{")
-	closeTagIdx := strings.Index(inputStr, "}}")
+	openTagIdx := strings.Index(inputStr, sharedtemplates.OpenTag)
+	closeTagIdx := strings.Index(inputStr, sharedtemplates.CloseTag)
 	if openTagIdx < 0 || closeTagIdx < 0 || closeTagIdx < openTagIdx {
 		return inputStr, false
 	}
@@ -51,28 +52,20 @@ func (mtp *MetaTemplateParser) FillAllTemplateTags(inputStr string, j map[string
 // Filled values aren't scanned again, so a value containing "{{...}}" stays literal.
 func (mtp *MetaTemplateParser) fillMetaTemplateTags(s string, j map[string]any) (result string, allFilled bool) {
 	allFilled = true
+	parts, _ := sharedtemplates.Split(s)
 	var b strings.Builder
-	for {
-		open := strings.Index(s, "{{")
-		if open < 0 {
-			break
+	for _, p := range parts {
+		if !p.IsTag {
+			b.WriteString(p.Text)
+			continue
 		}
-		closeRel := strings.Index(s[open+2:], "}}")
-		if closeRel < 0 {
-			break
-		}
-		end := open + 2 + closeRel
-
-		b.WriteString(s[:open])
-		if val, ok := mtp.fillTag(strings.TrimSpace(s[open+2:end]), j); ok {
+		if val, ok := mtp.fillTag(strings.TrimSpace(p.Text), j); ok {
 			b.WriteString(val)
 		} else {
-			b.WriteString(s[open : end+2])
+			b.WriteString(sharedtemplates.OpenTag + p.Text + sharedtemplates.CloseTag)
 			allFilled = false
 		}
-		s = s[end+2:]
 	}
-	b.WriteString(s)
 	return b.String(), allFilled
 }
 

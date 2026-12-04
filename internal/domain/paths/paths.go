@@ -4,16 +4,13 @@ package paths
 import (
 	"errors"
 	"fmt"
-	"metarr/internal/domain/consts"
 	"os"
 	"path/filepath"
+
+	"github.com/TubarrApp/gocommon/sharedconsts"
 )
 
-const (
-	mDir         = ".metarr"
-	logFile      = "metarr.log"
-	benchmarkDir = "benchmark"
-)
+const benchmarkDir = "benchmark"
 
 // File and directory path strings.
 var (
@@ -28,15 +25,15 @@ func InitProgFilesDirs() error {
 	if err != nil {
 		return errors.New("failed to get home directory")
 	}
-	HomeMetarrDir = filepath.Join(dir, mDir)
+	HomeMetarrDir = filepath.Join(dir, sharedconsts.MetarrHomeDir)
 	if _, err := os.Stat(HomeMetarrDir); os.IsNotExist(err) {
-		if err := os.MkdirAll(HomeMetarrDir, consts.PermsHomeMetarrDir); err != nil {
+		if err := os.MkdirAll(HomeMetarrDir, sharedconsts.PermsHomeProgDir); err != nil {
 			return fmt.Errorf("failed to make directories: %w", err)
 		}
 	}
 
 	// Main files.
-	MetarrLogFilePath = filepath.Join(HomeMetarrDir, logFile)
+	MetarrLogFilePath = filepath.Join(HomeMetarrDir, sharedconsts.MetarrLogFile)
 	fmt.Fprintf(os.Stderr, "Metarr log file path: %q\n", MetarrLogFilePath)
 
 	// Benchmark directory, made by the benchmark setup if --benchmark is set (flags aren't parsed yet here).

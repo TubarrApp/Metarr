@@ -17,14 +17,6 @@ const (
 	VMAFFrameRate    = "25"             // Both samples are read at this rate, so frame N is compared with frame N.
 )
 
-// Browser name constants.
-const (
-	BrowserChrome  = "chrome"
-	BrowserEdge    = "edge"
-	BrowserFirefox = "firefox"
-	BrowserSafari  = "safari"
-)
-
 // Bytes.
 const (
 	KB = 1024

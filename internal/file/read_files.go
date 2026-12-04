@@ -4,7 +4,6 @@ package file
 import (
 	"fmt"
 	"maps"
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
 	"metarr/internal/models"
@@ -14,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
 )
 

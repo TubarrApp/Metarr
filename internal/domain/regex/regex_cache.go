@@ -10,7 +10,6 @@ import (
 
 // Regex cache.
 var (
-	AnsiEscape                *regexp.Regexp
 	BracketedNumber           *regexp.Regexp
 	DateTagDetect             *regexp.Regexp
 	DateTagWithBrackets       *regexp.Regexp
@@ -23,7 +22,6 @@ var (
 	ContractionMapAll         map[string]models.ContractionPattern
 
 	// Initialize sync.Once for each compilation.
-	ansiEscapeOnce          sync.Once
 	bracketedNumberOnce     sync.Once
 	dateTagDetectOnce       sync.Once
 	dateTagWithBracketsOnce sync.Once
@@ -106,14 +104,6 @@ func ContractionMapUnderscoresCompile() map[string]models.ContractionPattern {
 		}
 	}
 	return ContractionMapUnderscored
-}
-
-// AnsiEscapeCompile compiles regex for ANSI escape codes.
-func AnsiEscapeCompile() *regexp.Regexp {
-	ansiEscapeOnce.Do(func() {
-		AnsiEscape = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-	})
-	return AnsiEscape
 }
 
 // BracketedNumberCompile compiles regex for ANSI escape codes.

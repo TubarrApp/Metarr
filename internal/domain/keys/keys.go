@@ -1,13 +1,15 @@
 // Package keys holds keys relating to terminal commands, and internal Viper/Cobra keys.
 package keys
 
-// Terminal keys.
+import "github.com/TubarrApp/gocommon/sharedconsts"
+
+// Terminal keys. Those from sharedconsts are the flags Tubarr passes.
 const (
 	BatchPairsInput string = "batch-pairs"
 	VideoDirs       string = "video-directory"
-	VideoFiles      string = "video-file"
+	VideoFiles      string = sharedconsts.MetarrFlagVideoFile
 	MetaDirs        string = "meta-directory"
-	MetaFiles       string = "meta-file"
+	MetaFiles       string = sharedconsts.MetarrFlagMetaFile
 	MetaPurge       string = "purge-metafile"
 
 	ConfigPath string = "config-file"
@@ -20,42 +22,42 @@ const (
 	FileOmits      string = "filter-omits"
 
 	Concurrency     string = "concurrency"
-	MaxCPU          string = "max-cpu"
-	MinFreeMemInput string = "min-free-mem"
+	MaxCPU          string = sharedconsts.MetarrFlagMaxCPU
+	MinFreeMemInput string = sharedconsts.MetarrFlagMinFreeMem
 
-	FilenameOpsInput         string = "filename-ops"
+	FilenameOpsInput         string = sharedconsts.MetarrFlagFilenameOps
 	FilteredFilenameOpsInput string = "filtered-filename-ops"
-	RenameStyle              string = "rename-style"
+	RenameStyle              string = sharedconsts.MetarrFlagRenameStyle
 
-	MetaOpsInput         string = "meta-ops"
+	MetaOpsInput         string = sharedconsts.MetarrFlagMetaOps
 	FilteredMetaOpsInput string = "filtered-meta-ops"
-	WriteNFO             string = "write-nfo"
+	WriteNFO             string = sharedconsts.MetarrFlagWriteNFO
 
-	DebugLevel         string = "debug"
+	DebugLevel         string = sharedconsts.MetarrFlagDebug
 	SkipVideos         string = "skip-videos"
 	NoFileOverwrite    string = "no-file-overwrite"
-	PurgeOriginalVideo string = "purge-original-video"
+	PurgeOriginalVideo string = sharedconsts.MetarrFlagPurgeOriginalVideo
 
 	Benchmarking    string = "benchmark"
-	OutputFiletype  string = "output-ext"
-	OutputDirectory string = "output-directory"
+	OutputFiletype  string = sharedconsts.MetarrFlagOutputExt
+	OutputDirectory string = sharedconsts.MetarrFlagOutputDirectory
 
-	TranscodeGPU               string = "transcode-gpu"
-	TranscodeGPUNode           string = "transcode-gpu-node"
-	TranscodeAudioCodecInput   string = "transcode-audio-codecs"
-	TranscodeVideoCodecInput   string = "transcode-video-codecs"
-	TranscodeVideoArgs         string = "transcode-video-args"
-	TranscodeAudioArgs         string = "transcode-audio-args"
-	VideoCompressionThresholds string = "video-compression-thresholds"
-	AudioCompressionThresholds string = "audio-compression-thresholds"
-	TranscodeMinSaving         string = "transcode-min-saving"
-	TranscodeMinVMAF           string = "transcode-min-vmaf"
-	TranscodeMinAvgVMAF        string = "transcode-min-avg-vmaf"
+	TranscodeGPU               string = sharedconsts.MetarrFlagTranscodeGPU
+	TranscodeGPUNode           string = sharedconsts.MetarrFlagTranscodeGPUNode
+	TranscodeAudioCodecInput   string = sharedconsts.MetarrFlagTranscodeAudioCodecs
+	TranscodeVideoCodecInput   string = sharedconsts.MetarrFlagTranscodeVideoCodecs
+	TranscodeVideoArgs         string = sharedconsts.MetarrFlagTranscodeVideoArgs
+	TranscodeAudioArgs         string = sharedconsts.MetarrFlagTranscodeAudioArgs
+	VideoCompressionThresholds string = sharedconsts.MetarrFlagVideoCompressionThresholds
+	AudioCompressionThresholds string = sharedconsts.MetarrFlagAudioCompressionThresholds
+	TranscodeMinSaving         string = sharedconsts.MetarrFlagTranscodeMinSaving
+	TranscodeMinVMAF           string = sharedconsts.MetarrFlagTranscodeMinVMAF
+	TranscodeMinAvgVMAF        string = sharedconsts.MetarrFlagTranscodeMinAvgVMAF
 
-	ExtraFFmpegArgs      string = "extra-ffmpeg-args"
+	ExtraFFmpegArgs      string = sharedconsts.MetarrFlagExtraFFmpegArgs
 	ForceWriteThumbnails string = "force-write-thumbnail"
-	Thumbnail            string = "thumbnail"
-	StripThumbnails      string = "strip-thumbnail"
+	Thumbnail            string = sharedconsts.MetarrFlagThumbnail
+	StripThumbnails      string = sharedconsts.MetarrFlagStripThumbnail
 )
 
 // Primary program.
@@ -81,7 +83,7 @@ const (
 
 // Meta edits.
 const (
-	MOverwrite string = "meta-overwrite"
+	MOverwrite string = sharedconsts.MetarrFlagMetaOverwrite
 	MPreserve  string = "meta-preserve"
 )
 

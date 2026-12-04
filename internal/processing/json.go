@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"metarr/internal/abstractions"
 	"metarr/internal/dates"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
@@ -19,6 +18,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/TubarrApp/gocommon/abstractions"
 )
 
 var jsonEditMutexMap sync.Map

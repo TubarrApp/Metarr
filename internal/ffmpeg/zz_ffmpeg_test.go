@@ -19,7 +19,6 @@ import (
 	"testing"
 	"time"
 
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/consts"
 	"metarr/internal/domain/keys"
 	"metarr/internal/domain/logger"
@@ -27,6 +26,7 @@ import (
 	"metarr/internal/models"
 	"metarr/internal/parsing"
 
+	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/sharedconsts"
 	"github.com/TubarrApp/gocommon/sharedmodels"
 	"github.com/TubarrApp/gocommon/sharedtags"

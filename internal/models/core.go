@@ -4,11 +4,12 @@ package models
 import (
 	"context"
 	"fmt"
-	"metarr/internal/abstractions"
 	"metarr/internal/domain/keys"
 	"metarr/internal/report"
 	"os"
 	"sync"
+
+	"github.com/TubarrApp/gocommon/abstractions"
 )
 
 // NewFileData generates a new FileData model.

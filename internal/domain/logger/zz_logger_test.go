@@ -17,7 +17,7 @@ import (
 func TestSendLogsHTTPS(t *testing.T) {
 	var gotToken, gotBody string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		gotToken = r.Header.Get(logTokenHeader)
+		gotToken = r.Header.Get(sharedconsts.TubarrLogTokenHeader)
 		body, _ := io.ReadAll(r.Body)
 		gotBody = string(body)
 	}))
