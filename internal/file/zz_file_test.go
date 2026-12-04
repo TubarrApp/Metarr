@@ -1,6 +1,11 @@
 package file
 
 import (
+	"bytes"
+	"context"
+	"image"
+	"image/color"
+	"image/gif"
 	"io"
 	iofs "io/fs"
 	"maps"
@@ -473,5 +478,57 @@ func TestMoveVideoNFO(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// ******************************** Thumbnail sidecars ********************************************************************************
+
+// TestThumbnailSidecars tests a GIF thumbnail is saved as a JPEG named like the video, replacing sidecars of another type,
+// and the sidecar follows a renamed video.
+func TestThumbnailSidecars(t *testing.T) {
+	dir := t.TempDir()
+	video := filepath.Join(dir, "clip.mp4")
+	for _, name := range []string{"clip.mp4", "clip.png", "clip.webp"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	if err := gif.Encode(&buf, image.NewPaletted(image.Rect(0, 0, 2, 2), color.Palette{color.Black, color.White}), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "thumbnail.gif"), buf.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	names := func() []string {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, e := range entries {
+			got = append(got, e.Name())
+		}
+		return got
+	}
+
+	data, ext, err := readPoster(context.Background(), filepath.Join(dir, "thumbnail.gif"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ext != ".jpg" {
+		t.Errorf("extension = %q, want .jpg", ext)
+	}
+	if err := writePoster(video, ext, data); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := names(), []string{"clip.jpg", "clip.mp4", "thumbnail.gif"}; !slices.Equal(got, want) {
+		t.Errorf("after writing:\ngot  %q\nwant %q", got, want)
+	}
+
+	w := &FSFileWriter{InputVideo: video, RenamedVideo: filepath.Join(dir, "Renamed.mp4")}
+	w.moveVideoPosters()
+	if got, want := names(), []string{"Renamed.jpg", "clip.mp4", "thumbnail.gif"}; !slices.Equal(got, want) {
+		t.Errorf("after renaming:\ngot  %q\nwant %q", got, want)
 	}
 }

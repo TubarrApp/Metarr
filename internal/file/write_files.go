@@ -18,11 +18,9 @@ import (
 	"github.com/TubarrApp/gocommon/abstractions"
 	"github.com/TubarrApp/gocommon/logging"
 	"github.com/TubarrApp/gocommon/sharedconsts"
+	"github.com/TubarrApp/gocommon/sharedfiles"
 	"github.com/TubarrApp/gocommon/sharedvalidation"
 )
-
-// posterSuffix ends the name of a video's thumbnail sidecar, which media servers read beside the video.
-const posterSuffix = "-poster"
 
 // FSFileWriter is a model granting access to file writer functions.
 type FSFileWriter struct {
@@ -137,12 +135,13 @@ func (fs *FSFileWriter) moveVideoPosters() {
 	}
 }
 
-// posterPath returns the path of a video's thumbnail sidecar with the given extension.
+// posterPath returns the path of a video's thumbnail sidecar with the given extension. Plex, Jellyfin and Emby all read
+// an image named like the video.
 func posterPath(videoPath, ext string) string {
-	return strings.TrimSuffix(videoPath, filepath.Ext(videoPath)) + posterSuffix + ext
+	return strings.TrimSuffix(videoPath, filepath.Ext(videoPath)) + ext
 }
 
-// UpdateThumbnailSidecars saves --thumbnail beside each final video as "<video name>-poster.<ext>", for media servers,
+// UpdateThumbnailSidecars saves --thumbnail beside each final video as "<video name>.<ext>", for media servers,
 // or removes the sidecars if --strip-thumbnail is set. A URL only gets a sidecar for a video which can't embed it.
 func UpdateThumbnailSidecars(ctx context.Context, fdArray []*models.FileData) {
 	if abstractions.GetBool(keys.StripThumbnails) {
@@ -203,12 +202,17 @@ func readPoster(ctx context.Context, thumbnail string, isURL bool) (data []byte,
 		return nil, "", fmt.Errorf("failed to read it: %w", err)
 	}
 
-	// Name the sidecar by what the file holds, as its own name may not say.
-	ext, ok := sharedconsts.ThumbnailExts[http.DetectContentType(data)]
-	if !ok {
+	if _, ok := sharedconsts.ThumbnailExts[http.DetectContentType(data)]; !ok {
 		return nil, "", errors.New("it isn't a GIF, JPG, PNG or WebP image")
 	}
-	return data, ext, nil
+
+	// Plex only reads JPEG and PNG sidecars, and Emby no WebP.
+	if data, err = sharedfiles.ToJPEGOrPNG(data); err != nil {
+		return nil, "", err
+	}
+
+	// Name the sidecar by what the file holds, as its own name may not say.
+	return data, sharedconsts.ThumbnailExts[http.DetectContentType(data)], nil
 }
 
 // writePoster writes a video's thumbnail sidecar, removing any it has with another extension.
